@@ -1,27 +1,22 @@
-# timetable-planner
-A planner to support every one who is done with their life being a chaotic jumble and just needs something to be taking care of them!
+# The Life Planner
 
-# Find Your Space
+**A free weekly planner from [Your Next Chapter](https://www.yournextchapteruk.com); built around your life, not the other way around.** Your Next Chapter is a product of Study Beyond English Ltd.
 
-**A free weekly timetable planner from [Study Beyond English](https://www.studybeyondenglish.com); built around your life, not the other way around.**
+Formerly "Find Your Space" (the Study Beyond English timetable planner). Renamed and rebranded to the Life Planner under Your Next Chapter in December 2026.
 
 A self-contained HTML page that turns four lifestyle presets and a small set of optional preferences into a calmer, more realistic weekly timetable, with calendar export and gentle in-page nudges. No app store, no signup wall on the file itself, no build step. One file, any browser.
-
-> *Transforming moments of anxiety into unshakeable foundations of confidence.*
 
 ---
 
 ## Live demo
 
-`https://YOUR-NETLIFY-URL-HERE.netlify.app/`
-
-(Replace once deployed; see [Deployment](#deployment) below.)
+https://flissfalconer.github.io/timetable-planner/ (GitHub Pages). Sign-up page: https://www.yournextchapteruk.com/timetable-planner-find-your-space
 
 ---
 
 ## What it does
 
-Find Your Space is built for adults navigating busy lives where the day already has a shape before they get to it. Working parents, shift workers, work-from-home professionals, hybrid jugglers; anyone for whom a flat to-do list keeps quietly failing. The planner does not pretend the day is empty until you fill it; it starts with what is already true about your week (work hours, sleep, dependents, shift pattern) and lays the calm bits in around them, on purpose, before anything else can claim the slot.
+The Life Planner is built for adults navigating busy lives where the day already has a shape before they get to it. Working parents, shift workers, work-from-home professionals, hybrid jugglers; anyone for whom a flat to-do list keeps quietly failing. The planner does not pretend the day is empty until you fill it; it starts with what is already true about your week (work hours, sleep, dependents, shift pattern) and lays the calm bits in around them, on purpose, before anything else can claim the slot.
 
 ### Features
 
@@ -187,9 +182,7 @@ These are nice-to-haves; the planner is fully usable as-is.
 
 ## Built by
 
-Find Your Space is built and maintained by [Fliss Falconer](mailto:hello@studybeyondenglish.com), Founder and Creative Director of [Study Beyond English](https://www.studybeyondenglish.com). It sits alongside SBE's other free, student-facing and adult-facing resources; the work is funded by schools using the paid SBE tools, including [EchoGuide](https://www.echoguidetheatre.com), an accessibility-first rehearsal tool for speaking and listening tasks.
-
-Strategic generosity is how SBE works; everything aimed at students and individuals stays free at the point of use.
+The Life Planner is built and maintained by [Fliss Falconer](mailto:hello@studybeyondenglish.com), Founder and Creative Director of Study Beyond English Ltd. It is the free planner at the heart of [Your Next Chapter](https://www.yournextchapteruk.com), a product of Study Beyond English for busy professionals and parents who are tired of being the last item on their own to-do list.
 
 ---
 
@@ -197,7 +190,7 @@ Strategic generosity is how SBE works; everything aimed at students and individu
 
 The code in this repository is released under the **MIT License**; see `LICENSE` for the full text. You are welcome to fork, modify and self-host for any purpose.
 
-The **Study Beyond English** name, logo, brand colours, the SBE wordmark, the "Find Your Space" wordmark, and any associated illustration assets are not covered by the MIT License and remain the property of Study Beyond English. If you fork the project for your own use, please replace the SBE branding with your own, or email hello@studybeyondenglish.com if you want to discuss a different arrangement.
+The **Study Beyond English** and **Your Next Chapter** names, logos, brand colours, the SBE wordmark, the "Life Planner" and "Find Your Space" wordmarks, and any associated illustration assets are not covered by the MIT License and remain the property of Study Beyond English. If you fork the project for your own use, please replace the SBE branding with your own, or email hello@studybeyondenglish.com if you want to discuss a different arrangement.
 
 If you would prefer a different license for the code (for example Creative Commons Attribution-NonCommercial 4.0, or All Rights Reserved), update `LICENSE` to match before publishing the repo.
 
