@@ -1227,6 +1227,8 @@ var LP = (function () {
 
   const DROPIT = /^(?:and |but |so |oh |well |right |ok |okay |yeah |just |really |because |i think |i guess )*(?:(?:i )?(?:don'?t|do not) (?:want|like|feel|mind|care|have (?:time|the time|the energy)).*|(?:i )?never .*|(?:i am|i'm|am) (?:a|the|one) .*|(?:i )?can'?t (?:think|remember|stand|believe|wait).*|it needs (?:doing|sorting|to be done).*|nothing(?: (?:on|planned|else|much))*|no plans|free(?: day)?|(?:i )?haven'?t (?:got|had) (?:any |a |enough |the )?(?:time|energy|sleep|clue|idea|chance).*|that'?s (?:it|everything|all|about it|the lot)|that is (?:it|everything|all)|i think that'?s (?:it|everything|all)|(?:this|that) is everything.*|everything (?:that )?is calling.*|(?:i )?(?:just )?need (?:something|someone|some help|help)(?: (?:to|on|that|with).*)?|help(?: me)?|please help.*|what else|let me think|hang on|i don'?t know(?: .*)?|(?:i've got|i have|there'?s|there is) (?:so |too |loads? |lots? )*(?:much|many things|a lot|loads|lots|stuff)(?: (?:to do|going on|on))?(?: .*)?|hello|hi|hiya|thank you|thanks|anyway|and everything|and stuff|etc|okay|this week|my week|here goes)$/i;
 
+  const REGULAR = /\b(?:training|practice|rehearsals?|(?:after[\s-]?school|homework|breakfast|youth|drama|chess|coding|film|art|sports?|running|swimming|gym|football|rugby|netball|hockey|tennis) club|cubs|brownies|scouts|guides|beavers|rainbows|cadets|choir|orchestra|band practice|tutor(?:ing)?|(?:piano|guitar|violin|drum|singing|music|swimming|riding|driving|dance|drama|karate|tennis) lessons?)\b/i;
+  const KIDCLUB = /\b(?:swimming|football|rugby|netball|hockey|gymnastics|ballet|dance|drama|karate|judo|taekwondo|piano|guitar|violin|tennis|cricket|trampolining|club)\b/i;
   function parse(text, baseDate) {
     const base = baseDate || dstr(new Date());
     const out = { items: [], feelings: [], concern: CRISIS.test(tidy(text)), base: base };
@@ -1311,6 +1313,8 @@ var LP = (function () {
       if (it.s != null && it.e == null) it.e = it.s + it.dur;
       if (c.needsTime && it.s == null && (it.days || it.date)) it.guess.push("I need a time for this one");
       if (it.date && it.rep !== "once" && it.days == null) { it.days = [dow(it.date)]; it.anchor = it.date; it.date = null; }
+      // "Football training Tuesday" and "I work Saturday" are habits unless a particular week is mentioned
+      if (it.rep === "once" && it.days && it.days.length && it.days.length < 5 && !it.date && !it.deadline && !it.times && !w.next && it.s != null && !/\b(?:this|next|coming)\s+(?:week|weekend|mon|tue|wed|thu|fri|sat|sun)|\b(?:tomorrow|today|tonight|first|last|final|trial|taster|only|just|one[\s-]off|extra|party|match|gala|competition|tournament|show|concert|performance|exam|grading|dress|tech|kit|bag|cover(?:ing)?|swap\w*|i'm working|i am working)\b/i.test(raw) && ((c.kind === "shift" && /\bi (?:always |usually )?work\b|\b(?:saturday|sunday|weekend|part[\s-]?time) job\b/i.test(raw)) || (c.kind !== "shift" && c.kind !== "exam" && (REGULAR.test(raw) || (KIDS.test(raw) && KIDCLUB.test(raw)))))) { it.rep = "weekly"; it.guess.push("I've guessed every week"); }
       // Doing something on several named days means several goes at it
       if (it.rep === "once" && it.days && it.days.length === 1) { it.date = addDays(base, (it.days[0] - dow(base) + 7) % 7); it.days = null; }
       if (w.next && it.date && diffDays(base, it.date) < 7 && addDays(monday(base), 7) > it.date) it.date = addDays(it.date, 7);
@@ -1498,7 +1502,7 @@ var LP = (function () {
         if (it.kind === "day") { d.allday.push({ title: it.title, itemId: it.id, cat: "social" }); return; }
         if (it.s != null && !it.times) d.blocks.push({ cat: it.cat, kind: "fixed", key: "it:" + it.id, title: it.title, s: it.s, e: it.e > it.s ? it.e : it.s + (it.dur || 30), itemId: it.id, meeting: it.cat === "work" });
       });
-      if (S.study.on) (S.study.exams || []).forEach(x => { if (x.date === date) { const s = toMin(x.time) || 540; d.blocks.push({ cat: "study", kind: "fixed", key: "exam:" + x.subject, title: "Exam: " + x.subject, s: s, e: s + 105, exam: true }); } });
+      if (S.study.on) (S.study.exams || []).forEach(x => { if (x.date === date && !x.said) { const s = toMin(x.time) || 540; d.blocks.push({ cat: "study", kind: "fixed", key: "exam:" + x.subject, title: "Exam: " + x.subject, s: s, e: s + 105, exam: true }); } });
       days.push(d);
     }
 
@@ -1655,6 +1659,7 @@ var LP = (function () {
       const jobs = [];
       S.items.forEach(it => {
         if (it.on === false || it.asked || it.kind === "day" || it.kind === "shift" || it.kind === "off") return;
+        if (it.covered && S.study.on && S.study.subjects.indexOf(it.covered) >= 0 && !it.date && !it.days && !it.times && !it.deadline) return; // "revise chemistry" already has its own sessions
         if (it.s != null && !it.times) return;
         if (it.times) { for (let n = 0; n < it.times; n++) jobs.push({ it: it, n: n, weekly: true }); return; }
         if (it.rep !== "once" && !it.days) { jobs.push({ it: it, n: 0, weekly: true }); return; }
@@ -2074,6 +2079,8 @@ if (typeof module !== "undefined") module.exports = LP;
     EXAMPLES.unshift("School is Monday to Friday, half eight till quarter past three. Football Tuesday at four and Saturday morning at ten. I work at the café on Sunday, eleven till three. English homework due Thursday, maths homework by Friday, finish my art coursework. My cousin's birthday on Saturday. I need to revise biology and I'd like some time to play my game.");
     $("#lede").textContent = "Lessons, clubs, homework, exams, the Saturday job, whatever's worrying you: tell it everything, in any order. It turns into a week with room for revision, rest and you, and then it goes in your calendar.";
     $("#talk").placeholder = "Football Tuesday at four. English homework due Thursday. I work Saturday mornings, my exams start in May, and I keep forgetting to revise chemistry\u2026";
+    const START = [["my school day", "School is Monday to Friday, "], ["a club", "I've got training on "], ["homework", "I've got homework due "], ["an exam or a mock", "I've got a mock on "], ["my job", "I work "], ["the thing I keep forgetting", "I keep forgetting to "], ["something for me", "I'd like some time to "]], chips = $$(".starters .chip[data-start]");
+    START.forEach((x, i) => { const b = chips[i] || chips[0].parentNode.appendChild(chips[0].cloneNode()); b.textContent = x[0]; b.dataset.start = x[1]; });
     $$("#next .adults").forEach(e => { e.hidden = true; }); $("#next .students").hidden = false;
   }
   $("#exampleBtn").addEventListener("click", () => { $("#talk").value = EXAMPLES[exN++ % EXAMPLES.length]; later(); micSay("Here's an example week. Press Sort my week to see what happens to it, or press the example button again for a different one."); });
@@ -2089,10 +2096,28 @@ if (typeof module !== "undefined") module.exports = LP;
     items.forEach(i => { if (i.date && !/\b(today|tonight|this (?:morning|afternoon|evening))\b/i.test(i.src || "") && (i.date === t && i.s != null && i.s < m - 15 || i.date >= t && i.date < S.start)) i.date = LP.addDays(i.date, 7); });
     return items;
   }
+  // Mocks and "revise chemistry" become subjects, so there is revision in the week without opening another panel
+  function hearStudy() {
+    const T = S.study, said = [];
+    if (S.studyMine) return;
+    T.subjects = T.subjects.filter(s => (T.heard || []).indexOf(s) < 0); T.exams = T.exams.filter(x => !x.said);
+    S.items.forEach(i => {
+      if (i.on === false || i.cat !== "study") return;
+      const txt = i.title + " " + (i.src || ""), exam = i.kind === "exam" || /\b(?:exam|mock)s?\b/i.test(i.title); if (!exam && !/\brevis|\bstudy/i.test(txt)) return;
+      SUBJECTS.concat(["English"]).forEach(s => {
+        if (!new RegExp("\\b" + s + "\\b", "i").test(txt) || (s === "English" && /\benglish (?:language|literature)\b/i.test(txt))) return;
+        if (T.subjects.indexOf(s) < 0) { T.subjects.push(s); said.push(s); }
+        if (!exam && /^revis\w* \S+(?: \S+)?$/i.test(i.title)) i.covered = s;
+        if (exam && i.date && !T.exams.some(x => x.subject === s)) T.exams.push({ subject: s, date: i.date, said: true });
+      });
+    });
+    T.heard = said; if (said.length) T.on = true;
+  }
   // What you actually said always wins over what I assumed from the kind of week you picked
   function saidWins() {
     // For a student, "school is half eight till quarter past three" is their working day, not an appointment
-    if (S.persona === "student") S.items.forEach(i => { if (i.kind === "event" && i.s != null && i.e - i.s >= 180 && i.rep !== "once" && /^(?:my )?(?:school|college|uni|university|sixth form|lessons|lectures|classes)$/i.test(i.title)) { i.kind = "shift"; i.cat = "work"; } });
+    if (S.persona === "student") S.items.forEach(i => { if (i.kind === "event" && i.s != null && i.e - i.s >= 180 && i.rep !== "once" && /^(?:my )?(?:school|college|uni|university|sixth form|lessons|lectures|classes)$/i.test(i.title)) { i.kind = "shift"; i.cat = "work"; i.term = true; } });
+    if (S.persona === "student") hearStudy();
     const said = re => S.items.some(i => i.on !== false && re.test(i.kind) && i.rep !== "once");
     if (S.autoWork && said(/shift/)) { S.work.forEach(w => w.forEach(x => { x.p = "off"; x.s = ""; x.e = ""; })); S.autoWork = false; }
     if (said(/drop|pick/)) S.people = S.people.filter(p => !(p.auto && (p.drop || p.pick)));
@@ -2313,8 +2338,10 @@ if (typeof module !== "undefined") module.exports = LP;
     if (page === 0 && early.length) note(early.length === 1 ? "One thing happens before this plan starts" : early.length + " things happen before this plan starts", early.map(i => i.title + ", " + LP.niceDate(i.date || i.deadline, true)).join("; ") + ".", [["Start today instead", () => { S.start = today(); S.startMode = "today"; $("#startSel").value = "today"; $("#startDate").hidden = true; dayAt = 0; changed(); }]]);
     if (page === 0) {
       const last = LP.addDays(S.start, opts.weeks * 7), bh = []; for (let x = S.start; x < last; x = LP.addDays(x, 1)) if (LP.bankHoliday(x)) bh.push(x);
-      const mineToo = S.work.some(w => w.some(x => x.p !== "off")) || S.items.some(i => i.on !== false && i.kind === "shift"), runs = S.people.some(p => p.term) || S.items.some(i => i.on !== false && i.term);
+      const mineToo = S.work.some(w => w.some(x => x.p !== "off")) || S.items.some(i => i.on !== false && i.kind === "shift"), runs = S.people.some(p => p.term) || S.items.some(i => i.on !== false && i.term && i.kind !== "shift");
       if (bh.length && !S.bank && (mineToo || runs)) note(bh.length === 1 ? "There's a bank holiday in here" : "There are bank holidays in here", LP.cap1(bh.map(x => LP.bankHoliday(x) + " (" + LP.niceDate(x) + ")").join(", ")) + (bh.length === 1 ? ". Does it change your week?" : ". Do they change your week?"), (mineToo ? [["I'm off", () => { S.bank = "off"; changed(); toast("Work" + (runs ? " and school runs are" : " is") + " out of the way on bank holidays."); }]] : []).concat(runs || mineToo ? [[runs ? "Working, but no school run" : "I'm working", () => { S.bank = "work"; changed(); }]] : [], [["Not my dates", () => { S.bank = "no"; changed(); }]]));
+      const md = S.start.slice(5), breakTime = [["12-18", "12-31"], ["01-01", "01-06"], ["02-10", "02-25"], ["03-25", "04-20"], ["05-22", "06-05"], ["07-18", "09-05"], ["10-18", "11-04"]].some(r => md >= r[0] && md <= r[1]);
+      if (S.persona === "student" && breakTime && !S.termAsked && !S.holidays.some(h => h.from) && S.items.some(i => i.on !== false && i.kind === "shift" && i.term)) note("Is it the holidays?", "I've put school in from the first day. If you're off, I'll take it out until next Monday; you can add longer breaks further down.", [["I'm off until Monday", () => { S.termAsked = true; S.holidays.push({ from: S.start, to: LP.addDays(LP.monday(S.start), 6) }); renderHols(); changed(); toast("School is out of the way until Monday."); }], ["I'm at school", () => { S.termAsked = true; changed(); }]]);
       if (P.movedOn.length) note(P.movedOn.length === 1 ? "I've put one thing in next week" : "I've put " + P.movedOn.length + " things in next week", "This week had enough in it. " + P.movedOn.map(x => x.title).join("; ") + ".");
       P.parked.filter(x => !(x.deadline && x.deadline < S.start)).slice(0, 4).forEach(x => { const it = byId(x.itemId); if (it) note("\"" + x.title + "\" didn't fit", (x.deadline ? "It has a deadline, and the days before it are full. " : "") + "That's the week being too small; it says nothing about you.", [["Ask someone", () => ask(it)], ["Make it shorter", () => editItem(it)], ["Let it go", () => letGo(it)]]); });
       if (P.further.length) note("Further ahead", P.further.map(i => i.title + ", " + LP.niceDate(i.date, true)).join("; ") + ". " + (P.further.length === 1 ? "That goes" : "Those go") + " in your calendar file too.");
@@ -2383,7 +2410,7 @@ if (typeof module !== "undefined") module.exports = LP;
   $("#startDate").addEventListener("change", e => { if (e.target.value) { S.start = e.target.value; page = 0; dayAt = 0; changed(); } });
 
   /* ---------- Your ordinary week ---------- */
-  function renderPersonas() { $("#personas").innerHTML = Object.keys(LP.PERSONAS).map((k, i) => '<button type="button" class="persona" role="radio" aria-checked="' + (S.persona === k) + '" tabindex="' + ((S.persona ? S.persona === k : !i) ? 0 : -1) + '" data-p="' + k + '"><strong>' + LP.PERSONAS[k].label + "</strong><span>" + LP.PERSONAS[k].blurb + "</span></button>").join(""); }
+  function renderPersonas() { $("#personas").innerHTML = Object.keys(LP.PERSONAS).sort((a, b) => (studentDoor ? (b === "student") - (a === "student") : 0)).map((k, i) => '<button type="button" class="persona" role="radio" aria-checked="' + (S.persona === k) + '" tabindex="' + ((S.persona ? S.persona === k : !i) ? 0 : -1) + '" data-p="' + k + '"><strong>' + LP.PERSONAS[k].label + "</strong><span>" + LP.PERSONAS[k].blurb + "</span></button>").join(""); }
   function choose(k) {
     const was = LP.clone(S), yours = LP.clone(S.people.filter(p => !p.auto));
     LP.applyPersona(S, k);
@@ -2475,9 +2502,9 @@ if (typeof module !== "undefined") module.exports = LP;
     $("#studyPanel").innerHTML = '<label class="check"><input type="checkbox" id="stOn"' + (T.on ? " checked" : "") + '> Put study time in my week</label><div id="stMore"' + (T.on ? "" : " hidden") + '><fieldset><legend>Subjects</legend><div class="chips" id="subs">' + SUBJECTS.concat(T.subjects.filter(s => SUBJECTS.indexOf(s) < 0)).map(s => '<button type="button" class="chip" aria-pressed="' + (T.subjects.indexOf(s) >= 0) + '">' + esc(s) + "</button>").join("") + '</div><div class="row wraprow" style="margin-top:10px"><label class="f">Another subject<input type="text" id="subNew" maxlength="50" autocomplete="off"></label><button type="button" class="btn sm" id="subAdd" style="align-self:flex-end">Add</button></div></fieldset><label class="f short">How much<select id="stLv">' + opt("light", "Light: 3 short sessions a week", T.level === "light") + opt("medium", "Medium: 5 sessions a week", T.level === "medium") + opt("crunch", "Exam crunch: 8 sessions a week", T.level === "crunch") + "</select></label>" +
       (T.subjects.length ? '<fieldset style="margin-top:16px"><legend>Exam dates, if you know them. The nearest gets the most time</legend><div class="pgrid">' + T.subjects.map(s => { const x = T.exams.find(q => q.subject === s); return '<label class="f">' + esc(s) + '<input type="date" data-ex="' + esc(s) + '" value="' + (x ? x.date : "") + '"></label>'; }).join("") + "</div></fieldset>" : "") + '<p style="margin-top:14px">Study sessions stop at a sensible hour and never touch your sleep. If it all feels like too much, talk to someone you trust, or ring Childline on <a href="tel:08001111">0800 1111</a>.</p></div>';
   }
-  const addSub = () => { const v = $("#subNew").value.trim(); if (v) { S.study.subjects.push(LP.cap1(v)); renderStudy(); changed(true); $("#subNew").focus(); } };
-  $("#studyPanel").addEventListener("change", e => { const t = e.target; if (t.id === "stOn") { S.study.on = t.checked; $("#stMore").hidden = !t.checked; } if (t.id === "stLv") S.study.level = t.value; if (t.dataset.ex) { S.study.exams = S.study.exams.filter(x => x.subject !== t.dataset.ex); if (t.value) S.study.exams.push({ subject: t.dataset.ex, date: t.value }); } changed(true); });
-  $("#studyPanel").addEventListener("click", e => { const c = e.target.closest("#subs .chip"); if (c) { const l = c.textContent; flip(S.study.subjects, l); renderStudy(); changed(true); const n = $$("#subs .chip").find(x => x.textContent === l); if (n) n.focus(); } if (e.target.id === "subAdd") addSub(); });
+  const addSub = () => { const v = $("#subNew").value.trim(); if (v) { S.studyMine = true; S.study.subjects.push(LP.cap1(v)); renderStudy(); changed(true); $("#subNew").focus(); } };
+  $("#studyPanel").addEventListener("change", e => { const t = e.target; S.studyMine = true; if (t.id === "stOn") { S.study.on = t.checked; $("#stMore").hidden = !t.checked; } if (t.id === "stLv") S.study.level = t.value; if (t.dataset.ex) { S.study.exams = S.study.exams.filter(x => x.subject !== t.dataset.ex); if (t.value) S.study.exams.push({ subject: t.dataset.ex, date: t.value }); } changed(true); });
+  $("#studyPanel").addEventListener("click", e => { const c = e.target.closest("#subs .chip"); if (c) { S.studyMine = true; const l = c.textContent; flip(S.study.subjects, l); renderStudy(); changed(true); const n = $$("#subs .chip").find(x => x.textContent === l); if (n) n.focus(); } if (e.target.id === "subAdd") addSub(); });
   $("#studyPanel").addEventListener("keydown", e => { if (e.target.id === "subNew" && e.key === "Enter") { e.preventDefault(); addSub(); } });
 
   function renderHols() { $("#holList").innerHTML = S.holidays.map((h, i) => '<div class="row wraprow" data-h="' + i + '" style="margin-bottom:10px"><label class="f">From<input type="date" data-k="from" value="' + (h.from || "") + '"></label><label class="f">To<input type="date" data-k="to" value="' + (h.to || "") + '"></label><button type="button" class="lnk" data-rm style="align-self:flex-end">Remove</button></div>').join(""); }
