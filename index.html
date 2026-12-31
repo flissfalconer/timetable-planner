@@ -444,6 +444,7 @@ dialog::backdrop{background:rgba(40,22,75,.55)}
       <div class="sayrow">
         <button type="button" class="btn mic" id="micBtn" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" width="22" height="22"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.2M8.5 21.2h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="micLabel">Talk to it</span></button>
         <button type="button" class="btn primary" id="sortBtn">Sort my week</button>
+        <button type="button" class="btn" id="wipeBtn" hidden>Start again</button>
       </div>
       <p class="hint" id="micHint" role="status"></p>
     </div>
@@ -2032,15 +2033,18 @@ if (typeof module !== "undefined") module.exports = LP;
 
   /* ---------- Talking ---------- */
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  let rec = null, wantMic = false, baseText = "";
+  let rec = null, wantMic = false, baseText = "", deaf = false, wake = 0, live1 = false, quiet = 0;
   const micSay = m => { $("#micHint").textContent = m; };
   function micUI(on) { $("#micBtn").setAttribute("aria-pressed", String(on)); $("#micLabel").textContent = on ? "Stop listening" : "Talk to it"; wheel.classList.toggle("listening", on); }
   const spaced = v => (v && !/\s$/.test(v) ? v + (/[.!?,;]$/.test(v) ? " " : ". ") : v);
   function startMic() {
     if (!SR) { $("#talk").focus(); micSay("This browser can't listen by itself. The little microphone on your keyboard does the same job; tap it and talk."); return; }
-    rec = new SR(); rec.lang = /^en/i.test(navigator.language) ? navigator.language : "en-GB"; rec.continuous = true; rec.interimResults = true;
+    deaf = false; rec = new SR(); rec.lang = /^en/i.test(navigator.language) ? navigator.language : "en-GB"; rec.continuous = true; rec.interimResults = true;
     baseText = spaced($("#talk").value);
+    const me = rec; live1 = false; rec.onstart = () => { if (me === rec) live1 = true; }; hush();
     rec.onresult = e => {
+      if (deaf || me !== rec) return; // the box was changed by hand, so what was heard before then no longer counts
+      live1 = true; hush();
       const parts = []; let live = "";
       for (let i = 0; i < e.results.length; i++) {
         const t = e.results[i][0].transcript.trim(); if (!t) continue;
@@ -2054,19 +2058,50 @@ if (typeof module !== "undefined") module.exports = LP;
       $("#talk").scrollTop = $("#talk").scrollHeight; later();
     };
     rec.onerror = e => {
+      if (me !== rec) return;
       if (e.error === "not-allowed" || e.error === "service-not-allowed") { wantMic = false; micSay("Your browser has the microphone switched off for this page. You can allow it by the address bar, or use the microphone on your keyboard."); }
       else if (e.error === "network" || e.error === "audio-capture") { wantMic = false; micSay("I can't get to a microphone just now. Typing works, and so does the microphone on your keyboard."); }
     };
-    rec.onend = () => { if (wantMic) { baseText = spaced($("#talk").value); try { rec.start(); return; } catch (x) { wantMic = false; } } micUI(false); };
-    try { rec.start(); wantMic = true; micUI(true); micSay("Listening. Say it in any order; pause whenever you like."); } catch (x) { micUI(false); }
+    rec.onend = () => { if (me !== rec || deaf) return; if (wantMic) { baseText = spaced($("#talk").value); try { rec.start(); return; } catch (x) { wantMic = false; } } micUI(false); };
+    try { rec.start(); wantMic = true; micUI(true); micSay("Listening. Say it in any order; if I pick up somebody else, delete it. I stop when you leave this page."); } catch (x) { wantMic = false; micUI(false); }
   }
-  function stopMic() { wantMic = false; if (rec) { try { rec.stop(); } catch (e) { /* already stopped */ } } micUI(false); micSay($("#talk").value.trim() ? "Got that. Sort it now, or keep adding." : ""); }
+  // Whatever you do to the words by hand wins: forget everything heard so far, then listen afresh once you've finished
+  function edited() {
+    if (!rec) return;
+    deaf = true; clearTimeout(wake);
+    if (!wantMic) return;
+    const old = rec; try { old.abort(); } catch (e) { /* already stopped */ }
+    wake = setTimeout(() => { if (wantMic) startMic(); }, 900);
+  }
+  const wipeUI = () => { $("#wipeBtn").hidden = !$("#talk").value.trim(); };
+  function wipe() {
+    const was = $("#talk").value, items = S.items, feel = feelings, tender = S.tender;
+    $("#talk").value = ""; S.items = []; feelings = []; S.tender = false; lastText = ""; edited(); wipeUI();
+    clearTimeout(timer); if (built) changed(); wheelFromTalk(); save();
+    micSay(wantMic ? "All gone. I'm still listening, so start whenever you're ready." : "All gone. Start whenever you're ready.");
+    toast("Everything you'd told me is gone.", () => { $("#talk").value = was; S.items = items; feelings = feel; S.tender = tender; lastText = was; edited(); wipeUI(); if (built) changed(); wheelFromTalk(); save(); micSay(""); });
+    if (!wantMic) $("#talk").focus();
+  }
+  $("#wipeBtn").addEventListener("click", wipe);
+  // It listens only while you're here: leave the page, click into anything else, or go quiet for a minute, and it stops
+  function hush() { clearTimeout(quiet); quiet = setTimeout(() => quitMic("I've stopped listening, as it went quiet. Press Talk to it when you want me again."), 60000); }
+  function quitMic(why) {
+    if (!wantMic) return;
+    wantMic = false; deaf = true; clearTimeout(wake); clearTimeout(quiet);
+    if (rec) { try { rec.abort(); } catch (e) { /* already stopped */ } }
+    micUI(false); micSay(why);
+  }
+  const left = "I stopped listening when you moved away. Press Talk to it when you want me again.";
+  document.addEventListener("visibilitychange", () => { if (document.hidden) quitMic(left); });
+  addEventListener("pagehide", () => quitMic(left));
+  addEventListener("blur", () => { if (live1) quitMic(left); }); // not while the browser is still asking for permission
+  function stopMic() { clearTimeout(quiet); clearTimeout(wake); wantMic = false; if (rec) { try { rec.stop(); } catch (e) { /* already stopped */ } } micUI(false); micSay($("#talk").value.trim() ? "Got that. Sort it now, or keep adding." : ""); }
   $("#micBtn").addEventListener("click", () => (wantMic ? stopMic() : startMic()));
 
-  let timer = 0; const later = () => { clearTimeout(timer); timer = setTimeout(() => { wheelFromTalk(); save(); }, 380); };
-  $("#talk").addEventListener("input", later);
+  let timer = 0; const later = () => { clearTimeout(timer); timer = setTimeout(() => { wheelFromTalk(); save(); }, 380); wipeUI(); };
+  $("#talk").addEventListener("input", () => { edited(); later(); });
   $("#talk").addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sort(); } });
-  const append = t => { const a = $("#talk"); let v = a.value.replace(/\s+$/, ""); if (v && !/[.!?;,]$/.test(v)) v += "."; a.value = (v ? v + " " : "") + t; a.focus(); a.setSelectionRange(a.value.length, a.value.length); later(); };
+  const append = t => { const a = $("#talk"); let v = a.value.replace(/\s+$/, ""); if (v && !/[.!?;,]$/.test(v)) v += "."; a.value = (v ? v + " " : "") + t; a.focus(); a.setSelectionRange(a.value.length, a.value.length); edited(); later(); };
   $$("[data-start]").forEach(b => b.addEventListener("click", () => append(b.dataset.start)));
   const EXAMPLES = [
     "I work nine till five Monday to Friday and the school run is every morning at half eight. Dentist on Tuesday at two. I need to ring the bank, it's my sister's birthday on Saturday and I haven't got a card yet. My mum's got a hospital appointment on Thursday at eleven and I need to take her. Swimming for the kids Wednesday at half four. Food shop, wash the PE kit by Sunday, renew the car insurance. I'm shattered and I'd like some time to read my book.",
@@ -2083,7 +2118,7 @@ if (typeof module !== "undefined") module.exports = LP;
     START.forEach((x, i) => { const b = chips[i] || chips[0].parentNode.appendChild(chips[0].cloneNode()); b.textContent = x[0]; b.dataset.start = x[1]; });
     $$("#next .adults").forEach(e => { e.hidden = true; }); $("#next .students").hidden = false;
   }
-  $("#exampleBtn").addEventListener("click", () => { $("#talk").value = EXAMPLES[exN++ % EXAMPLES.length]; later(); micSay("Here's an example week. Press Sort my week to see what happens to it, or press the example button again for a different one."); });
+  $("#exampleBtn").addEventListener("click", () => { $("#talk").value = EXAMPLES[exN++ % EXAMPLES.length]; edited(); later(); micSay("Here's an example week. Press Sort my week to see what happens to it, or press the example button again for a different one."); });
 
   /* ---------- Sorting ---------- */
   function pickStart(text) {
@@ -2123,7 +2158,7 @@ if (typeof module !== "undefined") module.exports = LP;
     if (said(/drop|pick/)) S.people = S.people.filter(p => !(p.auto && (p.drop || p.pick)));
   }
   function sort() {
-    if (wantMic) stopMic();
+    if (wantMic) stopMic(); deaf = true;
     const text = $("#talk").value.trim();
     if (!text) { micSay("Tell me one thing first; anything will do."); $("#talk").focus(); return; }
     const r = LP.parse(text, today());
@@ -2580,14 +2615,15 @@ if (typeof module !== "undefined") module.exports = LP;
   $("#keep").addEventListener("change", e => { save(); toast(e.target.checked ? "Kept on this device for next time." : "I won't keep it. It goes when you close this tab."); });
   $("#clearBtn").addEventListener("click", () => {
     open('<h2 id="dlgH">Clear everything?</h2><p>This wipes what you said and the whole plan from this device. Anything already in your calendar stays there.</p><div class="row wraprow"><button class="btn primary" type="submit">Yes, clear it</button><button class="btn quiet" type="button" data-x="cancel">No, keep it</button></div>', () => {
+      if (wantMic) stopMic(); deaf = true;
       S = LP.blank(today()); P = null; built = false; feelings = []; lastText = ""; page = 0; dayAt = 0; $("#talk").value = ""; $("#keep").checked = false; $("#support").hidden = true;
-      renderAll(); wheelFromTalk(); micSay(""); hideAfter(); clearTimeout(timer); store.set("lp-tab", "", true); store.set("lp-plan", ""); scrollTo(0, 0); toast("All gone. Fresh page.");
+      renderAll(); wheelFromTalk(); wipeUI(); micSay(""); hideAfter(); clearTimeout(timer); store.set("lp-tab", "", true); store.set("lp-plan", ""); scrollTo(0, 0); toast("All gone. Fresh page.");
     }); dlgActs({});
   });
 
   const back = restore();
   if (studentDoor && !back && !S.persona) { LP.applyPersona(S, "student"); S.people.forEach(p => { p.auto = true; }); S.autoWork = true; }
-  syncCal(); renderAll(); if (!built) wheelFromTalk();
+  syncCal(); renderAll(); wipeUI(); if (!built) wheelFromTalk();
   window.__lp = { get S() { return S; }, get P() { return P; }, makeFile: makeFile };
 })();
 </script>
