@@ -463,8 +463,8 @@ dialog::backdrop{background:rgba(40,22,75,.55)}
   </div>
 
   <figure class="wheelbox">
-    <svg id="wheel" viewBox="0 0 440 440" role="img" aria-labelledby="wheelT"><title id="wheelT">A wheel of the week with eight slices: one for each day, and one that is yours</title></svg>
-    <figcaption id="wheelCap">Seven days in the week, eight slices in the wheel. The eighth one is yours.</figcaption>
+    <svg id="wheel" viewBox="0 0 440 440" role="img" aria-labelledby="wheelT"><title id="wheelT">A wheel of the week with seven slices, one for each day. They all meet in a gold middle, which is yours</title></svg>
+    <figcaption id="wheelCap">Seven days, and a bit of gold in the middle of every one. That bit's yours.</figcaption>
   </figure>
 </section>
 
@@ -593,7 +593,7 @@ dialog::backdrop{background:rgba(40,22,75,.55)}
     <p class="calluna-free"><strong>Free, for as long as you like:</strong> unlimited typing, the overnight sort, your morning plan, to-do and shopping lists, and your last seven days. If you ever want more, Full Access is &pound;3.49 a month or &pound;24.99 a year. Calluna is for adults, 18 and over.</p>
     <div class="row wraprow">
       <a class="btn heather" href="https://callunalife.com/sign-up" target="_blank" rel="noopener">Start Calluna, free</a>
-      <a class="btn quiet" href="https://callunalife.com" target="_blank" rel="noopener">Have a look first</a>
+      <a class="btn quiet" href="https://www.yournextchapteruk.com/calluna" target="_blank" rel="noopener">Have a look first</a>
     </div>
   </div>
   <div class="ync students" hidden>
@@ -1958,7 +1958,7 @@ if (typeof module !== "undefined") module.exports = LP;
   const wheel = $("#wheel"), NS = "http://www.w3.org/2000/svg", buds = {};
   const el = (n, a, p) => { const e = document.createElementNS(NS, n); Object.keys(a).forEach(k => e.setAttribute(k, a[k])); if (p) p.appendChild(e); return e; };
   const polar = (deg, r) => [220 + r * Math.cos(deg * Math.PI / 180), 220 + r * Math.sin(deg * Math.PI / 180)];
-  const sliceAngle = i => -90 + i * 45; // Monday at the top; the eighth slice, upper left, is yours
+  const sliceAngle = i => -90 + i * 360 / 7; // Monday at the top; seven days, meeting in the gold middle
   function sprig(parent, x, y, scale, rot, dark) {
     const g = el("g", { transform: "translate(" + x + " " + y + ") rotate(" + rot + ") scale(" + scale + ")" }, parent);
     el("path", { d: "M0 0C2 -22 -2 -44 0 -74", fill: "none", stroke: dark ? "#5A3A55" : "#7B5272", "stroke-width": 2.6, "stroke-linecap": "round" }, g);
@@ -1972,26 +1972,29 @@ if (typeof module !== "undefined") module.exports = LP;
   (function drawWheel() {
     const defs = el("defs", {}, wheel);
     const grad = (id, inner, outer) => { const g = el("radialGradient", { id: id, gradientUnits: "userSpaceOnUse", cx: 220, cy: 220, r: 188 }, defs); el("stop", { offset: "0", "stop-color": inner }, g); el("stop", { offset: "1", "stop-color": outer }, g); };
-    grad("wg0", "#FFFDF9", "#E6D9F8"); grad("wg1", "#FFFDF9", "#FBE3EA"); grad("wg2", "#FDF9FF", "#D9C7F1"); grad("wg3", "#FFFDF9", "#F8E6D6"); grad("wgY", "#FBEFD6", "#E0C07E");
+    grad("wg0", "#FFFDF9", "#E6D9F8"); grad("wg1", "#FFFDF9", "#FBE3EA"); grad("wg2", "#FDF9FF", "#D9C7F1"); grad("wg3", "#FFFDF9", "#F8E6D6"); { const g = el("radialGradient", { id: "wgY" }, defs); el("stop", { offset: "0", "stop-color": "#FCF1DA" }, g); el("stop", { offset: "1", "stop-color": "#E0C07E" }, g); }
     el("circle", { cx: 220, cy: 220, r: 190, fill: "#FFFDF9" }, wheel);
-    for (let i = 0; i < 8; i++) {
-      const a = polar(sliceAngle(i) - 22.5, 188), b = polar(sliceAngle(i) + 22.5, 188);
-      el("path", { d: "M220 220L" + a.join(" ") + "A188 188 0 0 1 " + b.join(" ") + "Z", fill: i === 7 ? "url(#wgY)" : "url(#wg" + [3, 1, 2, 0, 3, 2, 1][i] + ")", stroke: "#B7A3D6", "stroke-width": 1.6 }, wheel);
+    for (let i = 0; i < 7; i++) {
+      const a = polar(sliceAngle(i) - 180 / 7, 188), b = polar(sliceAngle(i) + 180 / 7, 188);
+      el("path", { d: "M220 220L" + a.join(" ") + "A188 188 0 0 1 " + b.join(" ") + "Z", fill: "url(#wg" + [3, 1, 2, 3, 1, 2, 0][i] + ")", stroke: "#B7A3D6", "stroke-width": 1.6 }, wheel);
     }
     el("circle", { class: "rim", cx: 220, cy: 220, r: 189, fill: "none", stroke: "#4B2E83", "stroke-width": 6 }, wheel);
     ["M", "T", "W", "T", "F", "S", "S"].forEach((l, i) => { const q = polar(sliceAngle(i), 159), t = el("text", { x: q[0], y: q[1] + 11, "text-anchor": "middle", class: "day" }, wheel); t.style.fill = "#4B2E83"; t.textContent = l; });
-    sprig(wheel, 200, 196, .98, -52, false); sprig(wheel, 196, 200, .84, -36, true);
-    const y = polar(sliceAngle(7), 164), yt = el("text", { x: y[0], y: y[1] + 7, "text-anchor": "middle", class: "yours", transform: "rotate(-45 " + y[0] + " " + y[1] + ")" }, wheel); yt.textContent = "yours";
+    el("circle", { cx: 220, cy: 220, r: 66, fill: "url(#wgY)", stroke: "#C9A050", "stroke-width": 2 }, wheel);
+    for (let i = 0; i < 7; i++) { const a = polar(sliceAngle(i) - 180 / 7, 36), b = polar(sliceAngle(i) - 180 / 7, 66); el("path", { d: "M" + a.join(" ") + "L" + b.join(" "), stroke: "#C9A050", "stroke-width": 1.4 }, wheel); }
+    sprig(wheel, 78, 92, .72, -62, false); sprig(wheel, 82, 88, .62, -40, true);
+    el("text", { x: 220, y: 227, "text-anchor": "middle", class: "yours" }, wheel).textContent = "yours";
     el("g", { id: "buds" }, wheel);
   })();
   const CATFILL = { work: "#4B2E83", care: "#B4476B", appt: "#C98320", task: "#8C7A62", study: "#3A6EA5", social: "#D06A32", exercise: "#3A8250", you: "#B07A12", food: "#968C32", wind: "#6C75B5", refresh: "#C0728B", focus: "#7A67CF", sleep: "#4A4580" };
   function setBuds(list) {
-    // each bud: {key, cat, slice}. slice 0 to 6 is a day, 7 is yours, null waits outside the rim
+    // each bud: {key, cat, slice}. slice 0 to 6 is a day; yours goes in the gold middle of its day; null waits outside the rim
     const box = $("#buds"), seen = {}, count = {}, waiting = list.filter(b => b.slice == null).length; let out = 0;
     list.slice(0, 90).forEach(b => {
       let x, y;
       if (b.slice == null) { const p = polar(60 + (out++) * Math.min(13, 330 / Math.max(1, waiting)), 209); x = p[0]; y = p[1]; }
-      else { const n = count[b.slice] = (count[b.slice] || 0) + 1, rad = 127 - ((n - 1) % 4) * 23, off = [0, -9, 9, 0, -11, 11, -5, 6][(n - 1) % 8]; const p = polar(sliceAngle(b.slice) + off, rad); x = p[0]; y = p[1]; }
+      else if (b.gold) { const n = count["g" + b.slice] = (count["g" + b.slice] || 0) + 1, p = polar(sliceAngle(b.slice) + [0, -15, 15][(n - 1) % 3], 50); x = p[0]; y = p[1]; }
+      else { const n = count[b.slice] = (count[b.slice] || 0) + 1, rad = 122 - ((n - 1) % 4) * 14, off = [0, -9, 9, 0, -11, 11, -5, 6][(n - 1) % 8]; const p = polar(sliceAngle(b.slice) + off, rad); x = p[0]; y = p[1]; }
       let g = buds[b.key];
       if (!g) {
         g = buds[b.key] = el("g", { class: "bud" }, box); g.style.opacity = 0; g.style.transform = "translate(220px,220px) scale(.2)";
@@ -2006,25 +2009,25 @@ if (typeof module !== "undefined") module.exports = LP;
   function wheelFromTalk() {
     const txt = $("#talk").value;
     if (built && txt.trim() === lastText.trim()) return wheelFromPlan();
-    const r = txt.trim() ? LP.parse(txt, today()) : { items: [] }, list = []; let withDay = 0;
+    const r = txt.trim() ? LP.parse(txt, today()) : { items: [] }, list = []; let withDay = 0, mine = 0;
     r.items.forEach((i, n) => {
       const ds = i.days ? i.days : i.date ? [LP.dow(i.date)] : [];
       if (ds.length) withDay++;
       if (i.kind === "off") return;
-      if (i.cat === "you" && !ds.length) { list.push({ key: i.title + n, cat: "you", slice: 7 }); return; }
+      if (i.cat === "you") { (ds.length ? ds : [mine++ % 7]).forEach((d, k) => list.push({ key: i.title + n + (k ? "_" + d : ""), cat: "you", slice: d, gold: true })); return; }
       if (!ds.length) list.push({ key: i.title + n, cat: i.cat, slice: null }); else ds.forEach((d, k) => list.push({ key: i.title + n + (k ? "_" + d : ""), cat: i.cat, slice: d }));
     });
     setBuds(list);
     const n = r.items.length, loose = n - withDay;
-    $("#wheelCap").textContent = !n ? "Seven days in the week, eight slices in the wheel. The eighth one is yours." : n === 1 ? "One thing so far. Keep going; it doesn't need to be tidy." : n + " things so far" + (loose > 0 ? ", " + loose + " still looking for a day." : ", and every one of them has a day.") + (n > 7 ? " No wonder your head's full." : "");
+    $("#wheelCap").textContent = !n ? "Seven days, and a bit of gold in the middle of every one. That bit's yours." : n === 1 ? "One thing so far. Keep going; it doesn't need to be tidy." : n + " things so far" + (loose > 0 ? ", " + loose + " still looking for a day." : ", and every one of them has a day.") + (n > 7 ? " No wonder your head's full." : "");
   }
   function wheelFromPlan() {
     if (!P) return; const list = [];
     P.days.slice(0, 7).forEach(d => {
       const n = {};
-      d.blocks.forEach(b => { if (/nudge|meal|break|focus/.test(b.kind) || b.cat === "wind" || b.cat === "refresh" || (b.cat === "you" && !b.itemId)) return; const k = b.title + "|" + d.dow; n[k] = (n[k] || 0) + 1; list.push({ key: k + n[k], cat: b.cat, slice: d.dow }); });
+      d.blocks.forEach(b => { if (/nudge|meal|break|focus/.test(b.kind) || b.cat === "wind" || b.cat === "refresh" || b.cat === "you") return; const k = b.title + "|" + d.dow; n[k] = (n[k] || 0) + 1; list.push({ key: k + n[k], cat: b.cat, slice: d.dow }); });
       d.allday.forEach(a => list.push({ key: a.title + "|" + d.dow, cat: "social", slice: d.dow }));
-      if (d.blocks.some(b => b.cat === "you")) list.push({ key: "you|" + d.dow, cat: "you", slice: 7 });
+      if (d.blocks.some(b => b.cat === "you")) list.push({ key: "you|" + d.dow, cat: "you", slice: d.dow, gold: true });
     });
     setBuds(list);
     const you = P.days.slice(0, 7).filter(d => d.blocks.some(b => b.cat === "you")).length;
